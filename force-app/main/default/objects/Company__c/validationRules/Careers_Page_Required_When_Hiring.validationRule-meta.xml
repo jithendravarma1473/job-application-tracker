@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Careers_Page_Required_When_Hiring</fullName>
+    <active>true</active>
+    <description>Careers Page must be filled in if the company is actively hiring</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(Hiring_Status__c, &quot;Actively Hiring&quot;),
+  ISBLANK(Careers_Page__c)
+)</errorConditionFormula>
+    <errorDisplayField>Careers_Page__c</errorDisplayField>
+    <errorMessage>Please add the Careers Page when the company is Actively Hiring.</errorMessage>
+</ValidationRule>

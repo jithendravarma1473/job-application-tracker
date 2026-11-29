@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Actively_Hiring</fullName>
+    <columns>NAME</columns>
+    <columns>Industry__c</columns>
+    <columns>Location__c</columns>
+    <columns>Hiring_Status__c</columns>
+    <columns>Careers_Page__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Hiring_Status__c</field>
+        <operation>equals</operation>
+        <value>Actively Hiring</value>
+    </filters>
+    <label>Actively Hiring</label>
+</ListView>
