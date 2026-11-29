@@ -1,58 +1,138 @@
-# Salesforce DX Project
+# Job Application Tracker – Salesforce App
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+A Salesforce app I built to manage my own job search: it tracks the companies I'm targeting and every application I send, and it automates follow-ups once an offer comes in.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+It was built declaratively (clicks, not code) in a Salesforce Developer Edition org as hands-on Salesforce Administrator practice. The metadata was retrieved with the Salesforce CLI and is version-controlled here.
 
-## Prerequisites
+---
 
-Before you start, make sure you have:
+## Data model
 
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub.  See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+```
+Company__c  (parent)
+   │  1
+   │
+   │  master-detail
+   │
+   ▼  many
+Job_Application__c  (child)
+```
 
-## Project Structure
+Each **Job Application** belongs to one **Company**. Because the relationship is **master-detail**, the Company record can show **roll-up summary** counts of its applications.
 
-Your DX project follows this structure:
+### Company (`Company__c`)
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+| Field | Type | Purpose |
+|---|---|---|
+| Industry | Picklist | IT, Finance, Healthcare, Retail, Other |
+| Company Size | Picklist | 1-50, 51-200, 201-1000, 1000+ |
+| Location | Text | City or office location |
+| Website | URL | Company website |
+| Careers Page | URL | Link to the company's job listings |
+| Hiring Status | Picklist | Actively Hiring, Not Hiring, Unknown |
+| Total Applications | Roll-up summary (COUNT) | All job applications for the company |
+| Shortlisted Count | Roll-up summary (COUNT, filtered) | Applications with Status = Interview |
+| Hired Count | Roll-up summary (COUNT, filtered) | Applications with Status = Offer |
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
+### Job Application (`Job_Application__c`)
 
-## Get Started
+| Field | Type | Purpose |
+|---|---|---|
+| Company | Master-detail → Company | The company applied to |
+| Applied Date | Date | When the application was sent |
+| Status | Picklist | Applied, Interview, Offer, Rejected |
+| Expected Salary | Currency | Salary expectation for the role |
 
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
+---
 
-## Common Salesforce CLI Commands
+## Business logic
 
-Here are common CLI commands that you'll use the most:
+### Validation rules
 
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
+| Object | Rule | Logic |
+|---|---|---|
+| Company | `Careers_Page_Required_When_Hiring` | If **Hiring Status = Actively Hiring**, then **Careers Page** must be filled in. |
+| Job Application | `Applied_Date_Not_In_Future` | **Applied Date** can't be later than today. |
 
-## Use Agentforce Vibes to Build Lightning Apps
+### Automation – record-triggered flow
 
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
+**Job Application – Offer Follow-up Task** (`Job_Application_Offer_Follow_up_Task`)
 
-## Additional Resources
+- **Trigger:** a Job Application is updated, after save
+- **Entry condition:** Status **changes to** `Offer` (it only runs when the status actually changes)
+- **Action:** creates a **Task** linked to the application:
+  - Subject: *Follow up on job offer*
+  - Priority: High
+  - Status: Not Started
+  - Due date: today + 2 days (formula resource)
+  - Assigned to: the running user
 
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
+---
 
+## User interface
+
+- **Lightning app and custom tabs** for Company and Job Application
+- **List views**
+
+| Object | List view | Shows |
+|---|---|---|
+| Company | Actively Hiring | Companies currently hiring |
+| Job Application | Applied This Month | Applications with Applied Date in the current month |
+| Job Application | Interviews | Applications at interview stage |
+| Job Application | Offers | Applications that reached offer stage |
+
+---
+
+## Salesforce skills shown
+
+- Custom objects and fields (picklist, text, URL, currency, date)
+- Master-detail relationships
+- Roll-up summary fields, with and without filter criteria
+- Validation rules using `ISPICKVAL`, `ISBLANK`, `AND` and `TODAY()`
+- Record-triggered flow with entry conditions, a formula resource and record creation
+- Field descriptions and inline help text
+- Custom tabs, a Lightning app and filtered list views
+- Salesforce CLI (`sf`) and Git/GitHub for source control
+
+---
+
+## Project structure
+
+```
+force-app/main/default/
+├── objects/
+│   ├── Company__c/           # fields, validation rules, list views
+│   └── Job_Application__c/   # fields, validation rules, list views
+├── flows/                    # Job_Application_Offer_Follow_up_Task
+├── tabs/
+└── applications/
+manifest/package.xml          # metadata retrieved from the org
+```
+
+---
+
+## Deploy to your own org
+
+You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) and a Developer Edition org.
+
+```bash
+git clone https://github.com/jithendravarma1473/job-application-tracker.git
+cd job-application-tracker
+sf org login web --alias myorg
+sf project deploy start --source-dir force-app/main/default/objects/Company__c force-app/main/default/objects/Job_Application__c force-app/main/default/flows/Job_Application_Offer_Follow_up_Task.flow-meta.xml force-app/main/default/tabs --target-org myorg
+```
+
+---
+
+## Planned improvements
+
+- Interview Date field and a reminder flow before each interview
+- Reports and a dashboard (applications by status, response rate by industry)
+- Apex trigger and test class for duplicate-application checks
+- Lightning Web Component showing an application pipeline
+
+---
+
+## Author
+
+**Jithendra Varma Gadhiraju**, Salesforce Certified Administrator and Platform Developer I, based in Dublin, Ireland.
